@@ -1,0 +1,20 @@
+/* Mise en page sobre, de style article */
+body {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 18px;
+  line-height: 1.65;
+  color: #222;
+}
+.main-container { max-width: 800px; margin-left: auto; margin-right: auto; }
+h1.title { font-size: 30px; font-weight: normal; margin-top: 40px; }
+h3.subtitle { font-size: 19px; font-weight: normal; color: #444; }
+h4.author, h4.date { font-size: 15px; font-weight: normal; color: #555; }
+h2 { font-size: 23px; font-weight: bold; margin-top: 44px; color: #222; }
+h3 { font-size: 19px; font-weight: bold; margin-top: 28px; color: #222; }
+h1, h2, h3, h4 { font-family: "Times New Roman", Times, serif; }
+a { color: #1a3a6b; }
+blockquote { font-size: 18px; border-left: 3px solid #ccc; color: #333; padding: 4px 16px; }
+table { font-size: 14px; }
+.caption, p.caption { font-size: 14px; color: #555; text-align: left; margin-bottom: 26px; }
+img { margin-top: 10px; }
+#TOC { font-size: 15px; margin-bottom: 30px; }

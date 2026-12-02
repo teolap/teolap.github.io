@@ -1,0 +1,261 @@
+---
+title: "Acheter américain ou européen ?"
+subtitle: "Les importations d'armes des alliés européens de l'OTAN avant et après l'invasion russe de l'Ukraine"
+author: "Teo Laperle, POL-6078 : Outils numériques en sciences sociales"
+date: "Décembre 2026"
+output:
+  html_document:
+    toc: true
+    toc_float: false
+    toc_depth: 2
+    number_sections: false
+    theme: default
+    code_folding: hide
+    df_print: kable
+    css: style.css
+    self_contained: true
+lang: fr
+---
+
+```{r configuration, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "100%")
+library(tidyverse)
+library(scales)
+
+# Les deux scripts du dossier code font tout le travail :
+# 01 nettoie les données de SIPRI, 02 produit les graphiques.
+source("code/01_nettoyage.R")
+source("code/02_graphiques.R")
+
+# Quelques chiffres réutilisés dans le texte
+pct <- function(x) percent(x, accuracy = 0.1, decimal.mark = ",", suffix = " %")
+par_periode <- donnees |>
+  group_by(periode) |>
+  summarise(part = sum(tiv_etats_unis) / sum(tiv_total), total = sum(tiv_total))
+part_avant <- par_periode$part[str_starts(par_periode$periode, "2015")]
+part_apres <- par_periode$part[str_starts(par_periode$periode, "2022")]
+
+variation <- donnees |>
+  group_by(pays, periode) |>
+  summarise(part = sum(tiv_etats_unis) / sum(tiv_total), .groups = "drop") |>
+  pivot_wider(names_from = periode, values_from = part) |>
+  filter(if_all(-pays, ~ !is.nan(.x)))
+n_hausse <- sum(variation[[3]] > variation[[2]])
+n_pays <- nrow(variation)
+
+moyennes <- donnees |> group_by(periode) |> summarise(m = sum(tiv_total) / n_distinct(annee))
+mean_avant <- moyennes$m[str_starts(moyennes$periode, "2015")]
+mean_apres <- moyennes$m[str_starts(moyennes$periode, "2022")]
+apres <- donnees |> filter(annee >= 2022)
+poids_pologne <- sum(apres$tiv_total[apres$pays == "Poland"]) / sum(apres$tiv_total)
+part_pologne <- sum(apres$tiv_etats_unis[apres$pays == "Poland"]) / sum(apres$tiv_total[apres$pays == "Poland"])
+```
+
+## Introduction
+
+Le 24 février 2022, la Russie a lancé une invasion à grande échelle de l'Ukraine. Cette guerre a ramené une menace militaire directe sur le continent européen. Les alliés européens de l'OTAN y ont répondu en s'armant. Selon SIPRI, leurs importations d'armes majeures ont augmenté de 143 % entre 2016-2020 et 2021-2025 (George et al., 2026).
+
+Cette hausse soulève une question plus ancienne : celle de la provenance des armes. Acheter aux États-Unis donne accès rapidement à des systèmes éprouvés. Cela resserre aussi les liens avec le principal garant de la sécurité européenne. Acheter en Europe soutient plutôt l'industrie du continent et réduit sa dépendance envers Washington. L'Union européenne affiche cette ambition depuis plusieurs années sous le nom d'autonomie stratégique.
+
+Ce projet cherche à savoir ce que les alliés ont réellement fait depuis l'invasion. Pour y répondre, il compare la part des États-Unis dans leurs importations d'armes avant et après 2022. L'analyse porte d'abord sur l'ensemble des alliés, puis sur chaque pays. Elle repose sur la base de données de SIPRI sur les transferts d'armes.
+
+Le document suit les étapes du cycle de recherche. La première section présente la question, la revue de la littérature et l'hypothèse. La deuxième décrit la collecte des données. La troisième porte sur leur analyse et leur visualisation. La dernière discute des résultats, de leurs limites et des choix d'outils.
+
+## 1. Question de recherche et hypothèse
+
+### Question de recherche
+
+> Depuis l'invasion russe de l'Ukraine en 2022, les alliés européens de l'OTAN achètent-ils une plus grande part de leurs armes aux États-Unis ?
+
+### Revue de la littérature
+
+Le réalisme offre un premier cadre d'analyse. Selon Walt (1987), les États ne s'allient pas seulement contre le plus puissant, mais contre le plus menaçant. La menace dépend notamment de la proximité géographique et des intentions agressives de l'adversaire. En envahissant un voisin européen, la Russie devient plus menaçante pour l'ensemble des alliés, et surtout pour ceux qui en sont proches. Snyder (1984) ajoute que les membres d'une alliance craignent d'être abandonnés par leurs alliés. Ils peuvent réduire ce risque en resserrant leurs liens avec leur protecteur. Mearsheimer (1994) soutient pour sa part que les institutions internationales ne modifient pas fondamentalement le comportement des États. Ces derniers demeurent guidés par leur sécurité. Appliqués aux achats d'armes, ces arguments laissent attendre un rapprochement avec les États-Unis après 2022, malgré les initiatives de défense de l'Union européenne.
+
+Les travaux de SIPRI précisent les raisons concrètes de ce choix. Djokic (2025) souligne d'abord une dimension politique : acheter américain permet de renforcer les liens avec Washington, notamment en Europe centrale. Elle relève aussi des facteurs pratiques. Parmi ceux-ci figurent l'attrait des avions de combat de cinquième génération, les économies d'échelle des commandes américaines et les besoins d'entretien sur plusieurs décennies. Pour certains systèmes, il n'existe tout simplement pas d'équivalent européen.
+
+La littérature sur l'autonomie stratégique européenne suggère une autre trajectoire. Fiott (2023) se demande si la guerre en Ukraine a provoqué un tournant pour la défense de l'Union européenne. Il conclut qu'il y a peu de signes d'une intégration plus poussée. La Commission européenne a certes profité de la crise pour promouvoir les achats d'armes en commun. Les États membres n'ont toutefois pas transféré leur souveraineté en la matière. Dans un texte plus récent, Fiott (2025) distingue trois conceptions de l'autonomie stratégique. L'une d'elles, la couverture (*hedging*), consiste à renforcer ses propres capacités, notamment industrielles, pour se protéger contre le risque d'abandon par une grande puissance. Elle n'implique pas de rompre avec les États-Unis. Cette perspective prédit donc une diversification des fournisseurs. Chovančík, Marsh et Bellais (2026) observent d'ailleurs que l'Europe redéfinit sa production de défense depuis 2022. Ce mouvement s'accélère depuis le printemps 2025, en réponse à une garantie de sécurité américaine qui s'érode.
+
+La portée de cette ambition doit cependant être nuancée. Selon Orenstein (2023), la guerre a d'abord revigoré l'OTAN. L'Union européenne y a surtout répondu par des politiques, comme les sanctions, la politique énergétique et l'aide à l'Ukraine. Elle ne s'est pas dotée de capacités de défense territoriale (Orenstein, 2026).
+
+Le libéralisme propose une troisième lecture, centrée sur la politique intérieure. Pour Moravcsik (1997), les préférences des États découlent de leur société. Les groupes intérieurs, comme les industries, façonnent ce que l'État cherche à obtenir. Le cas de l'Espagne, étudié par Colom-Piella (2026), illustre ce mécanisme. Le choc de 2022 y a été filtré par les coalitions politiques et industrielles du pays. Il a accéléré des programmes déjà prévus et favorisé les « champions nationaux ». En 2025, le gouvernement a aussi écarté le F-35 au profit d'un discours axé sur l'industrie européenne. L'auteur rappelle toutefois, en citant une autre étude, que la plupart des contrats signés par les pays de l'Union européenne dans l'année suivant l'invasion ont été conclus hors d'Europe. Les États-Unis en ont obtenu la plus grande part.
+
+Ce projet s'inscrit enfin dans la recherche sur le commerce des armes. Spindel (2026) y distingue deux courants : les travaux sur les armes que possèdent les États et ceux sur les transferts d'armes entre eux. Ce projet appartient au second. Les données les plus récentes de SIPRI indiquent que 58 % des importations d'armes des États européens de l'OTAN provenaient des États-Unis en 2021-2025. Cette part est identique à celle de 2016-2020. La Corée du Sud (8,6 %), Israël (7,7 %) et la France (7,4 %) suivent loin derrière (George et al., 2026).
+
+### Hypothèse
+
+> Depuis l'invasion russe de l'Ukraine en 2022, les alliés européens de l'OTAN achètent une plus grande part de leurs armes aux États-Unis.
+
+Cette hypothèse découle du réalisme. Une menace accrue (Walt, 1987) et la crainte d'être abandonné (Snyder, 1984) devraient pousser les alliés vers leur protecteur. Les institutions européennes ne devraient pas modifier ce calcul (Mearsheimer, 1994). Les alliés devraient aussi privilégier des systèmes rapidement disponibles et éprouvés, souvent américains (Djokic, 2025).
+
+L'hypothèse rivale prévoit l'inverse. Si les alliés cherchent surtout à se couvrir contre un désengagement américain (Fiott, 2025) ou à soutenir leur industrie (Moravcsik, 1997; Colom-Piella, 2026), la part américaine devrait rester stable, voire diminuer.
+
+### Outils utilisés pour cette étape
+
+*Outils : Google Scholar avec l'extension ExCITATION, Sofia et Zotero.*
+
+La recherche documentaire a commencé dans Google Scholar. J'ai utilisé les mots-clés *arms trade*, *NATO*, *European militarism* et *strategic autonomy*, seuls ou combinés. Pour chaque source retenue, j'ai vérifié la référence et consulté le nombre de citations. Cela m'a permis de repérer les textes les plus influents, comme ceux de Walt (1987) et de Snyder (1984). J'ai aussi utilisé l'extension ExCITATION, un outil gratuit pour Chrome que je connaissais déjà. Elle affiche le classement de chaque revue dans les résultats de Google Scholar (quartile SJR, classements ABS et ABDC). Elle m'a servi à évaluer rapidement la qualité des revues.
+
+J'ai ensuite utilisé Sofia, l'outil de recherche de la bibliothèque de l'Université Laval. Il m'a permis d'obtenir le texte complet des articles, y compris ceux en accès payant, comme Colom-Piella (2026) et Chovančík et al. (2026). J'ai élargi la recherche par la méthode boule de neige, en suivant les références des premiers articles et les textes qui les citent. Claude (Anthropic, 2026), un assistant d'intelligence artificielle générative, m'a aidé dans cette recherche par boule de neige, notamment en résumant des articles que j'avais trouvés. J'ai vérifié ces résumés dans les textes originaux. Les textes théoriques classiques proviennent par ailleurs de mes lectures pour un autre cours (POL-7068) et du *Realism Reader* (Elman et Jensen, 2014). Enfin, Zotero m'a servi à enregistrer et à classer les sources, puis à produire la liste de références.
+
+## 2. Collecte de données
+
+*Outil : la base de données SIPRI sur les transferts d'armes ([armstransfers.sipri.org](https://armstransfers.sipri.org)), mise à jour en mars 2026.*
+
+### Ce que mesurent les données
+
+La base de données de SIPRI recense les livraisons d'armes conventionnelles majeures entre États depuis 1950. Il s'agit notamment d'avions, de navires, de véhicules blindés et de missiles. SIPRI exprime ces transferts en valeurs indicatives de tendance (TIV, *trend-indicator values*). Le TIV ne mesure pas le prix payé. Il attribue à chaque arme une valeur fondée sur ses capacités militaires, afin de comparer des volumes de transferts entre pays et entre années. Les données portent par ailleurs sur les livraisons, et non sur les commandes. Cette distinction est importante pour l'interprétation des résultats.
+
+### Démarche de collecte
+
+Le menu *Data* du site de SIPRI propose cinq outils. J'ai écarté le *Transfer register*, qui présente une ligne par contrat et se prête mal au calcul de parts. J'ai aussi écarté les *Regional tables*, dont les totaux régionaux ne permettent pas d'isoler les États-Unis. J'ai retenu l'outil *Import/Export values*, qui produit des tableaux de TIV par pays et par année. La figure 1 montre son formulaire, et le tableau 1 précise les réglages utilisés.
+
+```{r formulaire, echo = FALSE, out.width = "90%", fig.cap = "Figure 1. Formulaire de l'outil *Import/Export values* de SIPRI."}
+knitr::include_graphics("images/sipri_formulaire.png")
+```
+
+Tableau 1. Réglages utilisés dans le formulaire de SIPRI
+
+| Champ du formulaire | Valeur saisie | Justification |
+|---|---|---|
+| *Year range 1* | 2015 à 2025 | Sept ans avant l'invasion et les quatre années complètes qui suivent. |
+| *Region* | Vide | Les pays sont choisis un par un. |
+| *Recipient* | Les 30 alliés européens de l'OTAN | La Finlande et la Suède sont incluses pour comparer les mêmes pays sur toute la période. |
+| *Supplier* | Vide, puis *United States* | Deux téléchargements (voir ci-dessous). |
+| *Report with* | *Exported weapons* | Donne le volume livré à chaque pays choisi. |
+| *Summarize data by* | *Country* | Une ligne par pays. |
+| *Sort data by* | *Ranking* | Pays classés selon le volume importé. |
+
+La collecte a nécessité deux téléchargements. Je m'attendais d'abord à obtenir une ligne par fournisseur. L'outil a plutôt produit une ligne par pays acheteur, avec le total des armes reçues de tous les fournisseurs. J'ai donc refait la requête avec les mêmes réglages, en limitant le fournisseur aux États-Unis. Le premier fichier (`data/importations_total.csv`) contient les importations totales de chaque allié. Le second (`data/importations_etats-unis.csv`) contient la partie achetée aux États-Unis. La part américaine correspond au rapport entre les deux. Les fichiers ont été exportés en format CSV et conservés sans modification. L'Islande n'apparaît dans aucun des deux, puisqu'elle n'a importé aucune arme majeure pendant la période. L'analyse porte donc sur 29 pays.
+
+Le choix de SIPRI s'explique par sa place dans le domaine. Sa base de données est la référence sur les transferts d'armes en études de sécurité. Elle est gratuite, mise à jour chaque année et appliquée à tous les pays selon la même méthode. Les autres sources possibles présentaient des limites importantes. Le Registre des armes classiques de l'ONU repose sur les déclarations volontaires des États et demeure incomplet. Les rapports de l'OTAN portent sur les dépenses militaires, et non sur l'origine des armes. Les articles de presse, enfin, ne fournissent que des contrats isolés.
+
+### Aperçu des données
+
+Après nettoyage (`code/01_nettoyage.R`), les données forment un tableau d'une ligne par pays et par année.
+
+```{r apercu}
+donnees |>
+  select(pays, annee, tiv_total, tiv_etats_unis, tiv_autres) |>
+  head(8)
+```
+
+## 3. Analyse et visualisation
+
+*Outils : R et RStudio, avec les paquets tidyverse et ggplot2.*
+
+### Traitement des données
+
+L'analyse repose sur deux scripts commentés, placés dans le dossier `code`. Le premier, `01_nettoyage.R`, prépare les données. Les fichiers de SIPRI commencent par neuf lignes de notes. Une fonction (`lire_sipri()`) repère donc la ligne d'en-tête et lit le tableau à partir de celle-ci avec `read_csv()`. Elle retire aussi les lignes de total et les colonnes qui ne sont pas des années. La fonction `pivot_longer()` transforme ensuite les colonnes d'années en lignes. Chaque ligne correspond alors à un pays et à une année, ce qui facilite les calculs par groupe et les graphiques.
+
+Chez SIPRI, une case vide signifie qu'aucune livraison n'a eu lieu. Les fonctions `parse_number()` et `replace_na(0)` la convertissent donc en zéro. La fonction `left_join()` réunit ensuite les deux fichiers. Le Luxembourg, absent du fichier américain, reçoit ainsi une valeur nulle. Chaque année est enfin associée à la période « avant » (2015 à 2021) ou « après » (2022 à 2025). Une vérification (`stopifnot()`) interrompt le script si un pays semble avoir acheté plus aux États-Unis qu'au total.
+
+La part américaine d'une période correspond à la somme des TIV achetés aux États-Unis, divisée par la somme des TIV achetés à l'ensemble des fournisseurs. J'ai préféré ce calcul à la moyenne des parts annuelles. Il évite qu'une année comptant peu de livraisons pèse autant qu'une année qui en compte beaucoup. En contrepartie, les gros acheteurs pèsent davantage dans le total. C'est pourquoi l'analyse examine aussi chaque pays séparément.
+
+### Visualisation
+
+Le second script, `02_graphiques.R`, produit les figures avec `ggplot2`. Un thème commun fixe la police, la grille et les couleurs. La figure 2 présente des barres empilées par année (`geom_col()`). La figure 3 trace l'évolution de la part américaine (`geom_line()` et `geom_point()`). La figure 4 relie, pour chaque pays, la part observée avant et après 2022 (`geom_segment()`). Elle retient seulement les pays ayant importé au moins 200 millions de TIV. Sous ce seuil, un seul contrat peut faire passer la part de 0 à 100 %. Les figures sont enregistrées dans le dossier `images` avec `ggsave()`.
+
+R Markdown assemble enfin le texte, le code et les figures. Le document exécute les deux scripts au moment du rendu. Les chiffres cités dans le texte, comme la part de `r pct(part_avant)` avant 2022, sont donc calculés par R plutôt que saisis à la main. Une mise à jour des données de SIPRI ne demanderait qu'un nouveau téléchargement et un nouveau rendu. Les fonctions utilisées proviennent pour la plupart de deux cours suivis sur DataCamp, *Introduction to the Tidyverse* et *Introduction to Data Visualization with ggplot2*. La lecture des fichiers de SIPRI a constitué l'étape la plus délicate, en raison des lignes de notes et des cases vides. J'ai utilisé Claude (Anthropic, 2026) pour écrire une première version du code R et du document R Markdown. J'ai ensuite testé, vérifié et modifié ce code.
+
+### Résultats
+
+```{r fig1, echo = FALSE, fig.cap = "Figure 2. Importations d'armes majeures des 29 alliés européens de l'OTAN selon le fournisseur, 2015-2025 (millions de TIV)."}
+knitr::include_graphics("images/fig1_volumes.png")
+```
+
+Le volume des importations augmente fortement après 2022 (figure 2). Il passe d'environ `r format(round(sum(donnees$tiv_total[donnees$annee == 2021])), big.mark = " ")` millions de TIV en 2021 à `r format(round(sum(donnees$tiv_total[donnees$annee == 2025])), big.mark = " ")` millions en 2025. En moyenne annuelle, les alliés ont importé `r round(mean_apres / mean_avant, 1) |> format(decimal.mark = ",")` fois plus d'armes en 2022-2025 qu'en 2015-2021. Cette hausse touche autant les achats aux États-Unis que ceux aux autres fournisseurs.
+
+```{r fig2, echo = FALSE, fig.cap = "Figure 3. Part des États-Unis dans les importations d'armes majeures des alliés européens de l'OTAN, 2015-2025."}
+knitr::include_graphics("images/fig2_part_etats_unis.png")
+```
+
+Pour l'ensemble des alliés, la part des États-Unis passe de `r pct(part_avant)` en 2015-2021 à `r pct(part_apres)` en 2022-2025. À cette échelle, l'hypothèse n'est donc pas confirmée. La part américaine augmente jusqu'en 2022, puis recule à partir de 2023 (figure 3). Elle demeure ainsi à peu près stable sur l'ensemble de la période. Ce résultat concorde avec celui de SIPRI, qui calcule une part de 58 % en 2016-2020 comme en 2021-2025 (George et al., 2026).
+
+Le délai entre la commande et la livraison doit toutefois être pris en compte. Les armes commandées après l'invasion, souvent des systèmes complexes comme le F-35, ne seront livrées que dans plusieurs années. À la fin de 2025, douze pays européens avaient d'ailleurs 466 F-35 commandés ou présélectionnés (George et al., 2026). Le sommet de 2022 reflète donc probablement des commandes antérieures à la guerre.
+
+```{r fig3, echo = FALSE, fig.cap = "Figure 4. Part des États-Unis dans les importations d'armes de chaque allié, avant et après 2022 (pays ayant importé au moins 200 millions de TIV)."}
+knitr::include_graphics("images/fig3_par_pays.png")
+```
+
+Les résultats par pays offrent un portrait différent. La part américaine augmente dans `r n_hausse` pays sur `r n_pays` (figure 4). Le tableau 2 présente les données de chaque pays.
+
+Tableau 2. Part des États-Unis dans les importations d'armes, par pays
+
+```{r tableau}
+donnees |>
+  group_by(pays, periode) |>
+  summarise(part = sum(tiv_etats_unis) / sum(tiv_total),
+            total = sum(tiv_total), .groups = "drop") |>
+  pivot_wider(names_from = periode, values_from = c(part, total)) |>
+  transmute(
+    Pays = pays_fr[pays],
+    `Part É.-U. 2015-2021` = percent(`part_2015-2021 (avant)`, accuracy = 1, suffix = " %"),
+    `Part É.-U. 2022-2025` = percent(`part_2022-2025 (après)`, accuracy = 1, suffix = " %"),
+    `Importations 2022-2025 (M TIV)` = round(`total_2022-2025 (après)`)
+  ) |>
+  arrange(desc(`Importations 2022-2025 (M TIV)`))
+```
+
+Cet écart pourrait s'expliquer par un effet de composition. Après 2022, les principaux importateurs changent. La Pologne devient de loin le premier acheteur, avec `r percent(poids_pologne, accuracy = 1, suffix = " %")` des importations de 2022-2025. Or, seulement `r percent(part_pologne, accuracy = 1, suffix = " %")` de ses achats proviennent des États-Unis, soit moins que la moyenne. L'Allemagne et la Grèce, également parmi les principaux acheteurs, se situent elles aussi sous la moyenne. À l'inverse, des pays fortement dépendants des États-Unis, comme le Royaume-Uni, l'Italie, la Norvège et les Pays-Bas, pèsent moins dans le total. La plupart des pays se rapprochent donc des États-Unis. Le poids croissant de ceux qui diversifient leurs achats, notamment vers la Corée du Sud dans le cas de la Pologne, réduit toutefois la moyenne.
+
+Quelques pays suivent la tendance inverse. La part américaine diminue en Türkiye, dont l'industrie de défense est passée de la dépendance aux importations à l'exportation (Baysal, 2025). Elle diminue aussi en France, qui produit elle-même l'essentiel de ses armes. Le cas de l'Espagne illustre quant à lui l'effet du délai de livraison. Sa part américaine augmente nettement dans les livraisons de 2022-2025, alors que son gouvernement a écarté le F-35 en 2025 (Colom-Piella, 2026). La chute de la Finlande à 0 % après 2022 s'explique de la même façon. Le pays a choisi le F-35 à la fin de 2021, mais SIPRI n'enregistre encore aucune livraison américaine de 2022 à 2025.
+
+## 4. Discussion
+
+### Portée des résultats
+
+Ce projet visait à déterminer si les alliés européens de l'OTAN achètent une plus grande part de leurs armes aux États-Unis depuis l'invasion russe de l'Ukraine. Les résultats nuancent l'hypothèse. À l'échelle des pays, elle se vérifie dans la majorité des cas, ce qui va dans le sens du réalisme (Walt, 1987; Snyder, 1984). À l'échelle de l'ensemble des alliés, en revanche, la part américaine demeure stable. Ce résultat global semble plutôt appuyer l'hypothèse rivale de la couverture (Fiott, 2025). Les alliés achètent davantage auprès de tous leurs fournisseurs, sans accroître leur dépendance envers les États-Unis.
+
+Les données utilisées ne distinguent pas les fournisseurs européens des autres. Rien n'indique toutefois un virage vers l'industrie européenne. Selon SIPRI, ce sont surtout des fournisseurs extérieurs à l'Europe, comme la Corée du Sud et Israël, qui gagnent du terrain (George et al., 2026). Le cas de l'Espagne rappelle par ailleurs que les décisions récentes, comme le rejet du F-35, ne sont pas encore visibles dans les livraisons (Colom-Piella, 2026).
+
+### Limites
+
+Ces résultats comportent certaines limites. D'abord, le TIV mesure la valeur militaire des armes, et non les montants dépensés. Une analyse en dollars pourrait donc produire des parts différentes. Ce choix ne compromet toutefois pas la comparaison, puisque le TIV est conçu pour comparer des volumes de transferts. Ensuite, les livraisons accusent un retard sur les commandes. L'effet de 2022 ne sera pleinement visible que dans les livraisons des années à venir. Pour la même raison, le virage européen décrit depuis le printemps 2025 (Chovančík et al., 2026) ne peut pas encore apparaître dans les données. La période postérieure à l'invasion demeure en outre courte, avec quatre années contre sept. Enfin, la Finlande et la Suède n'ont rejoint l'OTAN qu'en 2023 et 2024. Elles ont été conservées sur toute la période afin de comparer les mêmes pays.
+
+Une suite logique consisterait à reprendre l'analyse à partir des commandes plutôt que des livraisons. L'outil *Transfer register* de SIPRI le permet. Il serait aussi utile de refaire le calcul dans quelques années.
+
+### Choix des outils
+
+Trois considérations ont guidé mes choix d'outils. La première est la gratuité. Je voulais des outils utilisables sans frais, pendant comme après mes études. La deuxième tient au contenu du cours. Google Scholar, Sofia, Zotero, R et R Markdown s'intègrent bien les uns aux autres, et ce projet permettait de les utiliser ensemble dans une démarche complète. La troisième est la familiarité. J'ai conservé des outils que je maîtrisais déjà, comme l'extension ExCITATION. Ces choix poursuivaient un objectif commun : permettre à quiconque de refaire l'analyse et d'obtenir les mêmes résultats.
+
+Sur le plan de l'accessibilité, tous les outils utilisés sont gratuits. C'est le cas de SIPRI, de Google Scholar, d'ExCITATION, de Zotero, de R, de RStudio et de GitHub. Zotero et R sont de surcroît des logiciels libres. Une personne qui souhaite vérifier ce travail n'a donc besoin d'aucune licence.
+
+R bénéficie aussi d'une importante communauté d'utilisateurs. Lorsque je rencontrais un problème dans mon code, je trouvais facilement de l'information dans la documentation du tidyverse. Je suis aussi revenu aux exercices de mes cours DataCamp pour m'assurer de bien comprendre les fonctions utilisées. SIPRI documente par ailleurs sa méthode en détail, ce qui m'a permis de comprendre ce que mesurent ses données.
+
+La popularité de SIPRI dans mon domaine a également pesé dans mon choix. Il s'agit de la principale source sur les transferts d'armes en études de sécurité. Les chercheurs, les médias spécialisés et les gouvernements la citent, ce qui lui confère une forme d'autorité. Le recours à la même source que la littérature m'a aussi permis de comparer mes résultats à ceux de SIPRI. Les deux concordent.
+
+La compatibilité des outils a facilité le travail. SIPRI exporte ses données en CSV, un format que R lit directement. R Markdown réunit ensuite le texte, le code et les figures dans un seul document, que GitHub publie sur mon site.
+
+La transparence et la réplicabilité ont toutefois été le critère déterminant. Les données brutes sont conservées telles quelles dans le dossier `data`. Le traitement se trouve entièrement dans le code, et les chiffres du texte sont calculés au moment du rendu. Avec Excel, les modifications auraient été faites à la main, sans trace des étapes. Cette approche rend aussi l'analyse adaptable. Il suffit de télécharger de nouveaux fichiers pour l'appliquer à d'autres pays, à d'autres années ou à un autre fournisseur.
+
+L'usage de Claude (Anthropic, 2026) appelle une réserve. Cet outil m'a aidé à trois étapes : la recherche par boule de neige, l'écriture du code et la rédaction d'une première version de certaines sections. Il n'est pourtant ni libre ni transparent : on ne peut pas savoir comment il produit ses réponses, et la même question ne donne pas toujours la même réponse. J'ai donc vérifié ses résumés dans les textes, testé le code et réécrit le texte. La réplicabilité du travail repose sur les données et les scripts, et non sur l'outil qui a aidé à les écrire. Les choix de la question, des données et des outils, ainsi que l'interprétation des résultats, relèvent de ma responsabilité.
+
+Ces choix comportent néanmoins des coûts. Pour un tableau simple, Excel aurait été plus rapide que l'apprentissage de R. L'interface de SIPRI ne permet pas non plus d'exporter plusieurs fournisseurs dans un même fichier, ce qui a nécessité deux téléchargements.
+
+## Références
+
+
+- Anthropic. (2026). *Claude* (version Opus) [Grand modèle de langage]. <https://claude.ai>
+- Baysal, B. (2025). Evaluating the advances and challenges in Turkey's defence industry: A comparative analysis. *Southeast European and Black Sea Studies*, 25(1), 31-52. <https://doi.org/10.1080/14683857.2025.2454722>
+- Chovančík, M., Marsh, N. et Bellais, R. (2026). Arming Europe: Reconceptualising European defence production. *European Security*, 35(3), 445-462. <https://doi.org/10.1080/09662839.2026.2700175>
+- Colom-Piella, G. (2026). After the war begins: Ukraine's shock and Spain's accelerated continuity in defence procurement. *Defence and Peace Economics*. Publication en ligne anticipée. <https://doi.org/10.1080/10242694.2026.2642698>
+- Djokic, K. (2025, 19 mars). *Are the European NATO states moving towards self-reliance in arms procurement? A Q&A with Katarina Djokic*. Stockholm International Peace Research Institute. <https://www.sipri.org/commentary/topical-backgrounder/2025/are-european-nato-states-moving-towards-self-reliance-arms-procurement-qa-katarina-djokic>
+- Elman, C. et Jensen, M. A. (dir.) (2014). *The realism reader*. Routledge.
+- Fiott, D. (2023). In every crisis an opportunity? European Union integration in defence and the war on Ukraine. *Journal of European Integration*, 45(3), 447-462. <https://doi.org/10.1080/07036337.2023.2183395>
+- Fiott, D. (2025). The three images of EU strategic autonomy: Perspectives on wedging, binding and hedging. *Journal of European Integration*, 47(6), 825-842. <https://doi.org/10.1080/07036337.2025.2537369>
+- George, M., Djokic, K., Hussain, Z., Wezeman, P. D. et Wezeman, S. T. (2026). *Trends in international arms transfers, 2025* [Fiche d'information]. Stockholm International Peace Research Institute. <https://doi.org/10.55163/OSMS3959>
+- Mearsheimer, J. J. (1994). The false promise of international institutions. *International Security*, 19(3), 5-49. Reproduit dans Elman et Jensen (2014).
+- Moravcsik, A. (1997). Taking preferences seriously: A liberal theory of international politics. *International Organization*, 51(4), 513-553. <https://doi.org/10.1162/002081897550447>
+- Orenstein, M. A. (2023). The European Union's transformation after Russia's attack on Ukraine. *Journal of European Integration*, 45(3), 333-342. <https://doi.org/10.1080/07036337.2023.2183393>
+- Orenstein, M. A. (2026). Securitisation of EU policy: How Russia's invasion of Ukraine is changing Europe. *Journal of European Public Policy*, 33(7), 1763-1784. <https://doi.org/10.1080/13501763.2025.2497350>
+- R Core Team (2024). *R: A language and environment for statistical computing*. R Foundation for Statistical Computing. <https://www.R-project.org>
+- SIPRI (2026). *SIPRI Arms Transfers Database* [Base de données]. Stockholm International Peace Research Institute. <https://www.sipri.org/databases/armstransfers>
+- Snyder, G. H. (1984). The security dilemma in alliance politics. *World Politics*, 36(4), 461-495. <https://doi.org/10.2307/2010183>
+- Spindel, J. (2026). Arms possession or arms transfers? Divisions and future directions in arms trade research. *Contemporary Security Policy*, 47(4), 902-936. <https://doi.org/10.1080/13523260.2026.2663127>
+- Walt, S. M. (1987). *The origins of alliances*. Cornell University Press.
+- Wickham, H. et al. (2019). Welcome to the tidyverse. *Journal of Open Source Software*, 4(43), 1686. <https://doi.org/10.21105/joss.01686>
+
+---
+
+<p style="color:#6b7280;font-size:0.85rem">Les données, le code R et ce document sont dans le dossier <code>projet_session</code> du dépôt <a href="https://github.com/teolap/teolap.github.io">github.com/teolap/teolap.github.io</a>.</p>
