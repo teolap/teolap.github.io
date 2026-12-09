@@ -73,7 +73,7 @@ Le document suit les étapes du cycle de recherche. La première section présen
 
 ### Origine du projet
 
-L'idée de ce projet est née pendant mon baccalauréat à la Bishop's University, dans le cours POL 241 *International Affairs*. J'en avais discuté avec la professeure Heather McKeen-Edwards, qui m'avait suggéré d'utiliser la base de données de SIPRI. Le présent projet reprend seulement cette idée. Les données, l'analyse et le texte ont été produits pour le cours POL-6078.
+L'idée de ce projet est née pendant mon baccalauréat à Bishop's University, dans le cours POL 241 *International Affairs*. J'en avais discuté avec la professeure Heather McKeen-Edwards, qui m'avait suggéré d'utiliser la base de données de SIPRI. Le présent projet reprend seulement cette idée. Les données, l'analyse et le texte ont été produits pour le cours POL-6078.
 
 ## 1. Question de recherche et hypothèse
 
